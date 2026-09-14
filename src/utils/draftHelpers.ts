@@ -225,6 +225,8 @@ export interface KvDraftContext {
 	/** 变更前快照（对象） */
 	getOriginalContent: () => Record<string, unknown>;
 	setOriginalContent: (data: Record<string, unknown>) => void;
+	/** 纯删除判定：true 表示当前变更只有删除（无新增/编辑），草稿按钮据此置灰 */
+	isDeletionOnly?: () => boolean;
 }
 
 export function setupKvDrafts(ctx: KvDraftContext) {
@@ -333,11 +335,46 @@ export function setupKvDrafts(ctx: KvDraftContext) {
 		);
 	}
 
+	/** 可暂存草稿的变更：排除纯删除（删除只能直接提交，不走草稿箱） */
+	function hasDraftableChanges(): boolean {
+		return hasLocalChanges() && !ctx.isDeletionOnly?.();
+	}
+
 	return {
 		saveToDrafts,
 		restoreFromDrafts,
 		submitDrafts,
 		hasLocalChanges,
+		hasDraftableChanges,
 		clearDrafts: () => clearDraftsByPage(pageKey),
 	};
+}
+
+/**
+ * 墓碑式编辑器（daohang/routines/notebooks）共用的「纯删除」判定：
+ * 剔除 _deleted 墓碑后，剩余条目与原始快照（剔除被删者）完全一致，
+ * 即本次变更只有删除、没有新增或编辑。
+ */
+export function isDeletionOnlySnapshot<T>(
+	current: T[],
+	original: T[],
+	keyOf: (item: T) => string,
+): boolean {
+	const asRec = (i: T) => i as unknown as Record<string, unknown>;
+	const deletedKeys = new Set(
+		current.filter((i) => asRec(i)._deleted).map((i) => keyOf(i)),
+	);
+	const normalize = (list: T[]) =>
+		JSON.stringify(
+			list
+				.filter((i) => !asRec(i)._deleted)
+				.map((i) => {
+					const { _draft, ...rest } = asRec(i);
+					return rest;
+				}),
+		);
+	return (
+		normalize(current) ===
+		normalize(original.filter((o) => !deletedKeys.has(keyOf(o))))
+	);
 }

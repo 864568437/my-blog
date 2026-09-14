@@ -43,6 +43,17 @@ const drafts = setupKvDrafts({
 	setOriginalContent: (d) => {
 		if (Array.isArray(d.items)) originalFriends = d.items as FriendItem[];
 	},
+	// 友链删除是直接移出数组（无墓碑）：条目数变少且剩余条目都与原始
+	// 快照完全一致，即纯删除
+	isDeletionOnly: () => {
+		if (friends.length >= originalFriends.length) return false;
+		const normalize = (f: FriendItem) => {
+			const { _draft, ...rest } = f;
+			return JSON.stringify(rest);
+		};
+		const origSet = new Set(originalFriends.map(normalize));
+		return friends.every((f) => origSet.has(normalize(f)));
+	},
 });
 
 let hasChanges = $derived(drafts.hasLocalChanges());
@@ -50,7 +61,11 @@ let hasChanges = $derived(drafts.hasLocalChanges());
 $effect(() => {
 	window.dispatchEvent(
 		new CustomEvent("edit:hasChanges", {
-			detail: { pageKey: "friends", hasChanges },
+			detail: {
+				pageKey: "friends",
+				hasChanges,
+				hasDraftableChanges: drafts.hasDraftableChanges(),
+			},
 		}),
 	);
 });
@@ -338,6 +353,10 @@ function handleAdd() {
 }
 
 function handleSaveDraft() {
+	if (!drafts.hasDraftableChanges()) {
+		showToast("删除操作请直接「提交」，不支持暂存草稿", "info");
+		return;
+	}
 	const cleanData = friends.map(({ _draft, ...rest }) => ({
 		...rest,
 		id: rest.id || genId("fr"),

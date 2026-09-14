@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
-import { setupKvDrafts } from "@/utils/draftHelpers";
+import { isDeletionOnlySnapshot, setupKvDrafts } from "@/utils/draftHelpers";
 import { deepClone, ensureIconify, genId, showToast } from "@/utils/editMode";
 import { fetchKvData } from "@/utils/kvData";
 
@@ -94,6 +94,8 @@ const drafts = setupKvDrafts({
 	setOriginalContent: (d) => {
 		if (Array.isArray(d.items)) originalItems = d.items as any[];
 	},
+	isDeletionOnly: () =>
+		isDeletionOnlySnapshot(items, originalItems, (i) => i.id || i.url),
 });
 
 let hasChanges = $derived(drafts.hasLocalChanges());
@@ -101,7 +103,11 @@ let hasChanges = $derived(drafts.hasLocalChanges());
 $effect(() => {
 	window.dispatchEvent(
 		new CustomEvent("edit:hasChanges", {
-			detail: { pageKey, hasChanges },
+			detail: {
+				pageKey,
+				hasChanges,
+				hasDraftableChanges: drafts.hasDraftableChanges(),
+			},
 		}),
 	);
 });
@@ -466,6 +472,10 @@ function handleAdd() {
 }
 
 function handleSaveDraft() {
+	if (!drafts.hasDraftableChanges()) {
+		showToast("删除操作请直接「提交」，不支持暂存草稿", "info");
+		return;
+	}
 	// 只剥 _draft；_deleted 墓碑必须保留（getContent 靠它过滤已删除条目）
 	const cleanData = items.map(({ _draft, ...rest }) => ({
 		...rest,

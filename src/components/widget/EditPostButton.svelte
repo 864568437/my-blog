@@ -145,6 +145,8 @@ let showBatchSubmitModal = $state(false);
 let showClearConfirmModal = $state(false);
 let saving = $state(false);
 let hasChanges = $state(false);
+// 可暂存草稿的变更（排除纯删除——删除只能直接提交，草稿按钮保持置灰）
+let hasDraftableChanges = $state(false);
 let pageDraftCount = $state(0);
 let totalDraftCount = $state(0);
 let selectedFileName = $state("");
@@ -219,6 +221,7 @@ onMount(async () => {
 		const k = currentPage.type === "inline" ? currentPage.config.pageKey : "";
 		if (detail?.pageKey === k) {
 			hasChanges = detail.hasChanges;
+			hasDraftableChanges = detail.hasDraftableChanges ?? detail.hasChanges;
 		}
 	});
 
@@ -509,7 +512,7 @@ function closeHelpModal() {
 
 	{#if currentPage.type === "inline" && editMode}
 		<div class="edit-toolbar-row">
-			<button class="tb-btn tb-btn-draft" onclick={handleSaveDraft} disabled={!hasChanges} title="保存草稿">
+			<button class="tb-btn tb-btn-draft" onclick={handleSaveDraft} disabled={!hasDraftableChanges} title="保存草稿（删除操作请直接提交）">
 				<iconify-icon icon="material-symbols:save-outline-rounded"></iconify-icon>
 				<span class="tb-text">草稿</span>
 				{#if pageDraftCount > 0}

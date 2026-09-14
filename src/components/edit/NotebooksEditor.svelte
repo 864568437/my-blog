@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
-import { setupKvDrafts } from "@/utils/draftHelpers";
+import { isDeletionOnlySnapshot, setupKvDrafts } from "@/utils/draftHelpers";
 import { deepClone, ensureIconify, genId, showToast } from "@/utils/editMode";
 import { fetchKvData } from "@/utils/kvData";
 
@@ -72,6 +72,9 @@ const drafts = setupKvDrafts({
 			originalFolders = d.folders as NotebookFolder[];
 		if (Array.isArray(d.notes)) originalNotes = d.notes as NotebookNote[];
 	},
+	isDeletionOnly: () =>
+		isDeletionOnlySnapshot(folders, originalFolders, (f) => f.slug) &&
+		isDeletionOnlySnapshot(notes, originalNotes, (n) => n.id),
 });
 
 let hasChanges = $derived(drafts.hasLocalChanges());
@@ -79,7 +82,11 @@ let hasChanges = $derived(drafts.hasLocalChanges());
 $effect(() => {
 	window.dispatchEvent(
 		new CustomEvent("edit:hasChanges", {
-			detail: { pageKey, hasChanges },
+			detail: {
+				pageKey,
+				hasChanges,
+				hasDraftableChanges: drafts.hasDraftableChanges(),
+			},
 		}),
 	);
 });
@@ -493,6 +500,10 @@ function getNotesForFolder(folderSlug: string): NotebookNote[] {
 }
 
 function handleSaveDraft() {
+	if (!drafts.hasDraftableChanges()) {
+		showToast("删除操作请直接「提交」，不支持暂存草稿", "info");
+		return;
+	}
 	// 只剥 _draft；_deleted 墓碑必须保留——getContent() 靠它过滤已删除条目，
 	// 剥掉会让删除在提交时「复活」成未更改状态
 	const cleanFolders = folders.map(({ _draft, ...rest }) => ({
