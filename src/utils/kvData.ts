@@ -10,7 +10,7 @@
 
 import { getAuthToken, showToast } from "./editMode";
 
-export type KvDataType = "friends" | "notebooks" | "routines";
+export type KvDataType = "friends" | "notebooks" | "routines" | "projects";
 
 export interface KvFriendsData {
 	items: any[];
@@ -129,9 +129,11 @@ export async function putKvData(
 	}
 }
 
-/** 广播数据更新：三个页面的刷新脚本监听后同帧重渲染（无 reload） */
+/** 广播数据更新：三个页面的刷新脚本监听后同帧重渲染（无 reload）
+ *  必须派发在 document 上：页面的监听器注册在 document，而 window 上
+ *  dispatch 的事件传播路径只含 window 自身，document 监听器收不到 */
 export function announceKvUpdate(type: KvDataType, data: unknown): void {
-	window.dispatchEvent(
+	document.dispatchEvent(
 		new CustomEvent("kv:data-updated", { detail: { type, data } }),
 	);
 }
