@@ -142,15 +142,27 @@ const totalEntries = entriesWithContent.length;
     const empty = document.getElementById("routines-empty");
     if (!grid && !empty) return;
 
+    // 更新统计
+    const pills = document.querySelectorAll(".stat-pill .font-semibold");
+    if (pills[0]) pills[0].textContent = String(enabled.length);
+    if (pills[1]) {
+      const latest = enabled.find((e) => e.updatedAt)?.updatedAt;
+      pills[1].textContent = latest
+        ? new Date(latest).toLocaleDateString("zh-CN")
+        : "暂无";
+    }
+
     if (enabled.length === 0) {
-      grid?.remove();
-      if (!empty) {
+      if (empty) {
+        grid?.remove();
+      } else {
         const wrap = document.createElement("div");
         wrap.className = "w-full p-12 text-center";
         wrap.id = "routines-empty";
         wrap.innerHTML =
           '<span class="text-5xl text-neutral-300 dark:text-neutral-600 mb-4 inline-block">📋</span><p class="text-neutral-500 dark:text-neutral-400">还没有日常规划</p>';
-        (grid || empty)?.parentElement?.appendChild(wrap);
+        // 原位替换，保留空态挂载点，确保清空后再次添加也能实时渲染。
+        grid?.replaceWith(wrap);
       }
       return;
     }
@@ -164,16 +176,6 @@ const totalEntries = entriesWithContent.length;
     }
     const target = document.getElementById("routines-grid");
     if (target) target.innerHTML = enabled.map(renderRoutineCard).join("");
-
-    // 更新统计
-    const pills = document.querySelectorAll(".stat-pill .font-semibold");
-    if (pills[0]) pills[0].textContent = String(enabled.length);
-    if (pills[1]) {
-      const latest = enabled.find((e) => e.updatedAt)?.updatedAt;
-      pills[1].textContent = latest
-        ? new Date(latest).toLocaleDateString("zh-CN")
-        : "暂无";
-    }
   }
 
   function doRefresh() {
